@@ -1,3 +1,4 @@
+#include <stdint.h>
 #include <stdio.h>
 #include <string.h>
 #include "../include/malloc_custom.h"
@@ -45,6 +46,19 @@ static void test_adjacent_blocks_are_merged()
     check(c == a, "adjacent free blocks are merged and reused");
 }
 
+static void test_oversized_requests_are_rejected()
+{
+    size_t sizes[] = {SIZE_MAX, SIZE_MAX - 7, SIZE_MAX - 100, PTRDIFF_MAX};
+    void *heap_end = sbrk(0);
+    bool rejected = true;
+    for (size_t size : sizes)
+        rejected = rejected && my_malloc(size) == NULL;
+
+    check(rejected, "oversized requests return NULL");
+    check(sbrk(0) == heap_end, "oversized requests do not move the heap end");
+    check(my_malloc(16) != NULL, "allocator still works after oversized requests");
+}
+
 int main()
 {
     // keep stdio from calling the libc malloc between allocations
@@ -52,5 +66,6 @@ int main()
 
     test_foreign_memory_is_preserved();
     test_adjacent_blocks_are_merged();
+    test_oversized_requests_are_rejected();
     return failures ? 1 : 0;
 }

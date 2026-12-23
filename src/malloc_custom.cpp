@@ -1,5 +1,6 @@
 #include "../include/malloc_custom.h"
 #include <iostream>
+#include <stdint.h>
 
 // puntero global al inicio de la lista de bloques
 void *global_base = NULL;
@@ -54,6 +55,10 @@ struct Block *request_space(struct Block *last, size_t size)
 void *my_malloc(size_t size)
 {
     if (size <= 0)
+        return NULL;
+
+    // aligned size plus header must fit in sbrk's signed argument
+    if (size > PTRDIFF_MAX - BLOCK_SIZE - 7)
         return NULL;
 
     size = ALIGN(size);
