@@ -102,7 +102,9 @@ void my_free(void *ptr)
     block_ptr->free = true;
 
     // fusión hacia adelante: si el siguiente bloque está libre, lo fusionamos
-    if (block_ptr->next && block_ptr->next->free)
+    // list neighbours may have foreign sbrk memory between them
+    char *block_end = (char *)block_ptr + BLOCK_SIZE + block_ptr->size;
+    if (block_ptr->next && block_ptr->next->free && block_end == (char *)block_ptr->next)
     {
         block_ptr->size += BLOCK_SIZE + block_ptr->next->size; // aumentamos
         block_ptr->next = block_ptr->next->next;               // saltamos el bloque siguiente
