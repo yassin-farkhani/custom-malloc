@@ -97,6 +97,17 @@ void *my_malloc(size_t size)
     return (void *)(block + 1);
 }
 
+static void merge_with_next(struct Block *b)
+{
+    // list neighbours may have foreign sbrk memory between them
+    char *block_end = (char *)b + BLOCK_SIZE + b->size;
+    if (b->next && b->next->free && block_end == (char *)b->next)
+    {
+        b->size += BLOCK_SIZE + b->next->size;
+        b->next = b->next->next;
+    }
+}
+
 // función de liberación de memoria
 void my_free(void *ptr)
 {
@@ -106,14 +117,13 @@ void my_free(void *ptr)
     struct Block *block_ptr = (struct Block *)ptr - 1; // obtenemos el bloque a partir del puntero del usuario
     block_ptr->free = true;
 
-    // fusión hacia adelante: si el siguiente bloque está libre, lo fusionamos
-    // list neighbours may have foreign sbrk memory between them
-    char *block_end = (char *)block_ptr + BLOCK_SIZE + block_ptr->size;
-    if (block_ptr->next && block_ptr->next->free && block_end == (char *)block_ptr->next)
-    {
-        block_ptr->size += BLOCK_SIZE + block_ptr->next->size; // aumentamos
-        block_ptr->next = block_ptr->next->next;               // saltamos el bloque siguiente
-    }
+    merge_with_next(block_ptr);
+
+    struct Block *prev = (struct Block *)global_base;
+    while (prev && prev->next != block_ptr)
+        prev = prev->next;
+    if (prev && prev->free)
+        merge_with_next(prev);
 }
 
 // para comprobar que todo va

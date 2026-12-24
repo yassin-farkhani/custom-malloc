@@ -46,6 +46,23 @@ static void test_adjacent_blocks_are_merged()
     check(c == a, "adjacent free blocks are merged and reused");
 }
 
+static void test_blocks_freed_in_order_are_merged()
+{
+    // larger than any block freed above, so all of them come from sbrk
+    char *a = (char *)my_malloc(1024);
+    char *b = (char *)my_malloc(1024);
+    char *c = (char *)my_malloc(1024);
+    my_free(a);
+    my_free(b);
+    char *d = (char *)my_malloc(2048 + BLOCK_SIZE);
+    check(d == a, "blocks freed in address order are merged");
+
+    my_free(d);
+    my_free(c);
+    char *e = (char *)my_malloc(3072 + 2 * BLOCK_SIZE);
+    check(e == a, "a freed block merges with the free block before it");
+}
+
 static void test_oversized_requests_are_rejected()
 {
     size_t sizes[] = {SIZE_MAX, SIZE_MAX - 7, SIZE_MAX - 100, PTRDIFF_MAX};
@@ -66,6 +83,7 @@ int main()
 
     test_foreign_memory_is_preserved();
     test_adjacent_blocks_are_merged();
+    test_blocks_freed_in_order_are_merged();
     test_oversized_requests_are_rejected();
     return failures ? 1 : 0;
 }
